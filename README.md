@@ -142,6 +142,16 @@ if result.valid && result.national_check_valid == Some(false) {
 
 `national_check_valid` reports a domestic account check digit run on top of the ISO 13616 checksum, such as Germany's per-bank Prüfziffer or the UK sort-code and account modulus check. It is advisory: an IBAN with `valid` true is a valid IBAN whatever this says.
 
+### Bank logo
+
+`result.bank_logo` and `bank.bank_logo` are an `Option<BankLogo>`, `None` when no verified logo is held for the bank. It carries the mark the ibanchecker.cash result card shows: a file for light backgrounds, a file for dark backgrounds (the same URL when one file reads on both), whether the dark file needs a light chip behind it, and the format (`svg`, `png` or `webp`). Every logo is checked by hand against the bank's current mark, so not every bank has one yet; the field is empty then. The logos are the banks' trademarks, provided to identify the bank.
+
+```rust
+if let Some(logo) = &result.bank_logo {
+    println!("{} {} {} {}", logo.on_light, logo.on_dark, logo.dark_needs_light_backing, logo.format);
+}
+```
+
 ## Error handling
 
 A malformed IBAN is **not** an error: `validate` returns a `ValidationResult` with `valid` false. `Error` is returned for transport, authentication, plan, quota and server-side problems only.

@@ -65,4 +65,4 @@ mod models;
 
 pub use client::{Client, ClientBuilder, DEFAULT_BASE_URL, VERSION};
 pub use error::{ApiError, Error, Result};
-pub use models::{BankRecord, BatchResult, BbanField, FormatSpec, ValidationResult};
+pub use models::{BankLogo, BankRecord, BatchResult, BbanField, FormatSpec, ValidationResult};

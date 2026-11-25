@@ -48,6 +48,12 @@ async fn validate_returns_a_populated_result() {
             "bank_name": "Commerzbank AG Cologne",
             "bic": "COBADEFFXXX",
             "bank_city": "Köln",
+            "bank_logo": {
+                "on_light": "https://logos.ibanchecker.cash/logos/COBADEFF-dark.svg",
+                "on_dark": "https://logos.ibanchecker.cash/logos/COBADEFF-light.svg",
+                "dark_needs_light_backing": false,
+                "format": "svg"
+            },
             "sepa": true,
             "national_check_valid": true
         })))
@@ -64,6 +70,13 @@ async fn validate_returns_a_populated_result() {
     assert_eq!(result.country_name, "Germany");
     assert_eq!(result.bic, "COBADEFFXXX");
     assert_eq!(result.bank_city, "Köln");
+    let logo = result.bank_logo.as_ref().expect("a logo");
+    assert_eq!(
+        logo.on_dark,
+        "https://logos.ibanchecker.cash/logos/COBADEFF-light.svg"
+    );
+    assert!(!logo.dark_needs_light_backing);
+    assert_eq!(logo.format, "svg");
     assert_eq!(result.sepa, Some(true));
     assert_eq!(result.national_check_valid, Some(true));
     assert_eq!(result.raw["iban"], "DE89370400440532013000");
@@ -504,4 +517,25 @@ async fn a_failed_request_is_a_transport_error() {
     assert!(matches!(err, Error::Transport(_)), "{err:?}");
     assert_eq!(err.api(), None);
     assert_eq!(err.status(), None);
+}
+
+#[tokio::test]
+async fn a_bank_without_a_logo_has_none() {
+    let (_server, client) = server_replying(
+        200,
+        json!({ "valid": true, "iban": "X", "bank_logo": null }),
+    )
+    .await;
+    assert_eq!(client.validate("X").await.unwrap().bank_logo, None);
+    let (_server, client) = server_replying(200, json!({ "valid": true, "iban": "X" })).await;
+    assert_eq!(client.validate("X").await.unwrap().bank_logo, None);
+    let (_server, client) = server_replying(
+        200,
+        json!({ "bic": "CFTEMTM1", "bank_logo": {
+            "on_light": "a.svg", "on_dark": "b.svg", "dark_needs_light_backing": true, "format": "png"
+        } }),
+    )
+    .await;
+    let bank = client.lookup_bic("CFTEMTM1").await.unwrap();
+    assert!(bank.bank_logo.unwrap().dark_needs_light_backing);
 }

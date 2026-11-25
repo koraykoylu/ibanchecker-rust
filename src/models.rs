@@ -60,6 +60,23 @@ macro_rules! model {
 // answer as Some(false).
 
 model! {
+    /// The bank's logo as the ibanchecker.cash result card shows it. The logos
+    /// are the banks' trademarks, provided to identify the bank.
+    pub struct BankLogo {
+        /// The file to draw on a light background.
+        pub on_light: String,
+        /// The file to draw on a dark background; the same URL as `on_light`
+        /// when one file reads on both.
+        pub on_dark: String,
+        /// True when `on_dark` has no dark variant: on a dark surface, draw it
+        /// on a light chip.
+        pub dark_needs_light_backing: bool,
+        /// `svg`, `png` or `webp`.
+        pub format: String,
+    }
+}
+
+model! {
     /// The result of validating one IBAN.
     ///
     /// `valid` is the primary flag. When it is false only `iban`, `formatted`,
@@ -90,6 +107,8 @@ model! {
         pub bic: String,
         /// The city on record for the institution.
         pub bank_city: String,
+        /// The bank's logo, `None` when no verified logo is held for it.
+        pub bank_logo: Option<BankLogo>,
         /// The domestic bank identifier carried inside the BBAN.
         pub bank_code: String,
         /// The branch identifier, where the country's format has one.
@@ -199,6 +218,8 @@ model! {
         pub branch_code: String,
         /// The institution's name.
         pub bank_name: String,
+        /// The institution's logo, `None` when no verified logo is held for it.
+        pub bank_logo: Option<BankLogo>,
         /// The city on record for it.
         pub city: String,
         /// The country's name in English.
