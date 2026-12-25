@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1
+
+Documentation only; the client's behaviour is unchanged.
+
+- The limit of 100 requests an hour on `country_format` is per IP and applies with or without a key
+- The monthly quota is shared by all keys of the same email address
+- The error docs name HTTP 400 (an empty IBAN passed to `validate` included) and HTTP 404 beside the other refusals
+- Bank logos come with the Basic plan and above; on the Free plan and on trial calls the logo field is empty
+- The field docs of `BankRecord` and `ValidationResult` no longer say that a BIC's first eight characters always identify one institution, or that its last three always name a branch: in some banking networks they are shared by, or tell apart, member banks
+
 ## 0.2.0
 
 - `bank_logo: Option<BankLogo>` on `ValidationResult` and `BankRecord`: the bank's logo, from the API's new `bank_logo` field on validation, bulk validation, extraction and BIC lookup. It holds a file for light and for dark backgrounds, whether the dark file needs a light backing, and the format; it is empty when no verified logo is held for the bank
