@@ -6,7 +6,9 @@ use serde_json::Value;
 ///
 /// A malformed IBAN is not an error: [`crate::Client::validate`] returns a
 /// [`crate::ValidationResult`] with `valid` false. These are returned for
-/// transport, authentication, plan, quota and server-side problems only.
+/// bad requests (HTTP 400, an empty IBAN included), unknown country codes and
+/// BICs (404), and authentication, plan, quota, rate-limit, server-side and
+/// transport problems.
 #[derive(Debug)]
 pub enum Error {
     /// HTTP 400: the request was malformed, or a trial call went over the
@@ -21,9 +23,10 @@ pub enum Error {
     Authentication(ApiError),
     /// HTTP 404: no such country code or BIC.
     NotFound(ApiError),
-    /// HTTP 429: a call cost more than the key's requests left this month
-    /// (`QUOTA_EXCEEDED`), or keyless country format lookups passed 100 an
-    /// hour per IP (`RATE_LIMIT_EXCEEDED`).
+    /// HTTP 429: a call cost more than the requests left this month in the
+    /// quota shared by all keys of the same email address (`QUOTA_EXCEEDED`),
+    /// or country format lookups, with or without a key, passed 100 an hour
+    /// per IP (`RATE_LIMIT_EXCEEDED`).
     RateLimit(ApiError),
     /// Any other error status, or a response body that could not be read.
     ///

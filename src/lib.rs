@@ -21,9 +21,10 @@
 //!
 //! [`Client::validate`] and [`Client::lookup_bic`] count one request per call.
 //! [`Client::validate_bulk`] counts one request per IBAN and
-//! [`Client::extract`] one per IBAN found (at least one per call).
-//! [`Client::country_format`] works without a key, limited to 100 requests an
-//! hour per IP.
+//! [`Client::extract`] one per IBAN found (at least one per call). The monthly
+//! quota is shared by all keys of the same email address.
+//! [`Client::country_format`] works without a key; it is limited to 100
+//! requests an hour per IP, with or without one.
 //!
 //! ```no_run
 //! # async fn run() -> Result<(), ibanchecker::Error> {
@@ -42,8 +43,9 @@
 //!
 //! A malformed IBAN is not an error: [`Client::validate`] returns a
 //! [`ValidationResult`] with `valid` false and an `error` plus `error_code`
-//! explaining why. [`Error`] is returned for transport, authentication, plan,
-//! quota and server-side problems only.
+//! explaining why. [`Error`] is returned for bad requests (HTTP 400, an empty
+//! IBAN included), unknown country codes and BICs (404), and authentication,
+//! plan, quota, rate-limit, server-side and transport problems.
 //!
 //! # Tri-state fields
 //!

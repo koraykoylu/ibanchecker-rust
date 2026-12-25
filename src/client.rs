@@ -34,8 +34,9 @@ pub struct ClientBuilder {
 impl ClientBuilder {
     /// Sets the API key. Every method except [`Client::country_format`] needs
     /// one, and what a key can call follows its plan (see the crate docs).
-    /// [`Client::country_format`] works without it, limited to 100 requests an
-    /// hour per IP. An empty key counts as no key.
+    /// [`Client::country_format`] works without it; it is limited to 100
+    /// requests an hour per IP, with or without a key. An empty key counts as
+    /// no key.
     pub fn api_key(mut self, key: impl Into<String>) -> Self {
         let key = key.into();
         self.api_key = if key.is_empty() { None } else { Some(key) };
@@ -182,8 +183,9 @@ impl Client {
     /// The IBAN format specification for an ISO 3166-1 alpha-2 country code,
     /// for example `"DE"`.
     ///
-    /// Works without an API key, limited to 100 requests an hour per IP; past
-    /// that this returns [`Error::RateLimit`] with code `RATE_LIMIT_EXCEEDED`.
+    /// Works without an API key. Limited to 100 requests an hour per IP, with
+    /// or without one; past that this returns [`Error::RateLimit`] with code
+    /// `RATE_LIMIT_EXCEEDED`.
     pub async fn country_format(&self, country: &str) -> Result<FormatSpec> {
         let path = format!("/formats/{}", escape(&country.to_lowercase()));
         self.request(Method::GET, &path, None).await

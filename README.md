@@ -55,7 +55,7 @@ A call outside the key's plan gets HTTP 403 with code `PLAN_REQUIRED`, which the
 
 A key whose email address has a verified account at [ibanchecker.cash/dashboard](https://ibanchecker.cash/dashboard) can try the methods its plan lacks: `validate_bulk` with up to 10 IBANs per call (100 on a plan that includes it), `lookup_bic`, and `extract` with up to 5,000 characters per call (50,000 on a plan that includes it). The trial applies to any plan that lacks the method, so a Basic key with a verified account can try `extract`. A trial call over the trial size gets HTTP 400 (`Error::BadRequest`) with code `TOO_MANY_IBANS` for `validate_bulk` or `TEXT_TOO_LONG` for `extract`.
 
-`country_format` works without a key, limited to 100 requests an hour per IP; beyond that the API answers HTTP 429 with code `RATE_LIMIT_EXCEEDED`. This hourly keyless limit applies only to country formats.
+`country_format` works without a key. It is limited to 100 requests an hour per IP, with or without one; beyond that the API answers HTTP 429 with code `RATE_LIMIT_EXCEEDED`. This hourly limit applies only to country formats.
 
 ```rust
 let client = Client::with_api_key("YOUR_API_KEY");
@@ -73,7 +73,7 @@ The key is sent as `Authorization: Bearer <key>`.
 
 ### How requests are counted
 
-`validate` and `lookup_bic` count one request per call. `validate_bulk` counts one request per IBAN, and `extract` one per IBAN found, with at least one per call. A call that costs more than the requests left this month gets HTTP 429 with code `QUOTA_EXCEEDED` (`Error::RateLimit`), so a bulk call of 50 IBANs with 20 requests left gets 429.
+`validate` and `lookup_bic` count one request per call. `validate_bulk` counts one request per IBAN, and `extract` one per IBAN found, with at least one per call. A call that costs more than the requests left this month gets HTTP 429 with code `QUOTA_EXCEEDED` (`Error::RateLimit`), so a bulk call of 50 IBANs with 20 requests left gets 429. The monthly quota is shared by all keys of the same email address.
 
 ## Methods
 
@@ -154,7 +154,7 @@ if let Some(logo) = &result.bank_logo {
 
 ## Error handling
 
-A malformed IBAN is **not** an error: `validate` returns a `ValidationResult` with `valid` false. `Error` is returned for transport, authentication, plan, quota and server-side problems only.
+A malformed IBAN is **not** an error: `validate` returns a `ValidationResult` with `valid` false. `Error` is returned when the API refuses the request (400, an empty IBAN included), the key (401) or the plan (403), when a country code or BIC is not found (404), when a limit is reached (429), and on server-side or transport problems.
 
 ```rust
 use ibanchecker::Error;
@@ -174,7 +174,7 @@ match client.lookup_bic("ZZZZZZZZ").await {
 | `Error::BadRequest` | HTTP 400, the request was malformed, or a trial call went over the trial size (`TOO_MANY_IBANS`, `TEXT_TOO_LONG`) |
 | `Error::Authentication` | HTTP 401, the API key is missing, invalid or inactive; every method except `country_format` needs one |
 | `Error::NotFound` | HTTP 404, no such country code or BIC |
-| `Error::RateLimit` | HTTP 429: `QUOTA_EXCEEDED` when a call costs more than the key's requests left this month, `RATE_LIMIT_EXCEEDED` when keyless `country_format` calls pass 100 an hour per IP |
+| `Error::RateLimit` | HTTP 429: `QUOTA_EXCEEDED` when a call costs more than the requests left this month in the quota shared by all keys of the same email address, `RATE_LIMIT_EXCEEDED` when `country_format` calls, with or without a key, pass 100 an hour per IP |
 | `Error::Api` | HTTP 403 `PLAN_REQUIRED` when the key's plan does not include the method; any other error status, or a body that could not be read |
 | `Error::Transport` | the request never reached the API: DNS, TLS, connection, timeout |
 

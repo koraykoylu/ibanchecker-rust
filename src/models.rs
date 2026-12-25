@@ -103,7 +103,7 @@ model! {
         pub bank_name: String,
         /// How the institution is classified, such as `private` or `central`.
         pub bank_type: String,
-        /// The institution's BIC, at head-office level.
+        /// The institution's BIC, 8 or 11 characters.
         pub bic: String,
         /// The city on record for the institution.
         pub bank_city: String,
@@ -206,7 +206,8 @@ model! {
     pub struct BankRecord {
         /// The full BIC, 8 or 11 characters.
         pub bic: String,
-        /// The first eight characters, which identify the institution.
+        /// The first eight characters. They usually identify one institution,
+        /// but in some banking networks the member banks share them.
         pub bic8: String,
         /// The institution code, characters one to four.
         pub bank_code: String,
@@ -214,7 +215,8 @@ model! {
         pub country_code: String,
         /// The location code, characters seven and eight.
         pub location_code: String,
-        /// The branch code, characters nine to eleven, where the BIC has one.
+        /// The branch code, characters nine to eleven, where the BIC has one. In
+        /// some banking networks it tells member banks apart, not branches.
         pub branch_code: String,
         /// The institution's name.
         pub bank_name: String,
