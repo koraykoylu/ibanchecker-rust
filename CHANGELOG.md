@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- `payment_check` on `ValidationResult` (Basic plan and above): the bank's status, whether its code has been withdrawn, and the warnings to read before paying the account, each with its source where one is held
+- `schemes` on `ValidationResult` (Starter plan and above) and on `BankRecord`: the bank's place in the EPC registers for SCT, SCT Inst, SDD Core, SDD B2B and Verification of Payee
+- `payment_qr`, with `PaymentQr` and `QrFormat`: the EPC payment QR code (GiroCode) for a SEPA account, as an SVG or PNG image
+- `validate_bulk_idempotent`: `validate_bulk` with an idempotency key, so a call that timed out can be sent again without being charged twice
+- `address`, `postal_code`, `lei`, `lei_lapsed_since`, `registered_office` and `parent_company` on `BankRecord`
+- Breaking only for code that builds `ValidationResult` or `BankRecord` itself with a struct literal: the new fields have to be named there
+- One bulk call takes 500 IBANs on the Basic plan, 2,500 on Starter and 10,000 on Growth and Enterprise. The limit is the API's, so earlier versions of this crate have it too
+
 ## 0.2.1
 
 Documentation only; the client's behaviour is unchanged.

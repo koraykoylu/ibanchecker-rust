@@ -1,4 +1,4 @@
-use ibanchecker::{Client, Error};
+use ibanchecker::{Client, Error, PaymentQr, QrFormat};
 use serde_json::json;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -538,4 +538,163 @@ async fn a_bank_without_a_logo_has_none() {
     .await;
     let bank = client.lookup_bic("CFTEMTM1").await.unwrap();
     assert!(bank.bank_logo.unwrap().dark_needs_light_backing);
+}
+
+fn merged() -> serde_json::Value {
+    json!({
+        "valid": true,
+        "iban": "ES0200750418150200051332",
+        "payment_check": {
+            "bank_status": "merged",
+            "bank_code_withdrawn": false,
+            "warnings": [{
+                "code": "BANK_MERGED",
+                "message": "Banco Popular was absorbed by Banco Santander.",
+                "successor": "Banco Santander",
+                "source": "https://www.santander.com/"
+            }]
+        },
+        "schemes": { "sct": null, "sct_inst": null, "sdd_core": null, "sdd_b2b": null, "vop": null }
+    })
+}
+
+#[tokio::test]
+async fn payment_check_and_schemes_are_typed() {
+    let (_server, client) = server_replying(200, merged()).await;
+    let result = client.validate("ES02").await.unwrap();
+    let check = result.payment_check.unwrap();
+    assert_eq!(check.bank_status, "merged");
+    assert_eq!(check.bank_code_withdrawn, Some(false));
+    assert_eq!(check.warnings.len(), 1);
+    assert_eq!(check.warnings[0].code, "BANK_MERGED");
+    assert_eq!(check.warnings[0].successor, "Banco Santander");
+    assert_eq!(check.warnings[0].source, "https://www.santander.com/");
+    assert_eq!(result.schemes.unwrap().sct, None);
+
+    let (_server, client) = server_replying(
+        200,
+        json!({ "valid": true, "iban": "X", "schemes": { "sct": true, "sct_inst": false } }),
+    )
+    .await;
+    let schemes = client.validate("X").await.unwrap().schemes.unwrap();
+    assert_eq!(
+        (schemes.sct, schemes.sct_inst, schemes.vop),
+        (Some(true), Some(false), None)
+    );
+}
+
+#[tokio::test]
+async fn payment_fields_are_none_below_their_plan() {
+    for body in [
+        json!({ "valid": true, "iban": "X" }),
+        json!({ "valid": true, "iban": "X", "payment_check": null, "schemes": null }),
+    ] {
+        let (_server, client) = server_replying(200, body).await;
+        let result = client.validate("X").await.unwrap();
+        assert_eq!(result.payment_check, None);
+        assert_eq!(result.schemes, None);
+    }
+}
+
+#[tokio::test]
+async fn bulk_sends_an_idempotency_key_only_when_given() {
+    let (server, client) = server_replying(
+        200,
+        json!({ "count": 1, "valid_count": 1, "invalid_count": 0, "results": [merged()] }),
+    )
+    .await;
+    let key = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    let batch = client
+        .validate_bulk_idempotent(["ES02"], key)
+        .await
+        .unwrap();
+    assert!(batch.results[0].payment_check.is_some());
+    let sent = last_request(&server).await;
+    assert_eq!(sent.headers.get("idempotency-key").unwrap(), key);
+    assert_eq!(
+        sent.headers.get("content-type").unwrap(),
+        "application/json"
+    );
+    assert_eq!(sent.headers.get("accept").unwrap(), "application/json");
+
+    client.validate_bulk(["ES02"]).await.unwrap();
+    assert!(!last_request(&server)
+        .await
+        .headers
+        .contains_key("idempotency-key"));
+}
+
+#[tokio::test]
+async fn payment_qr_returns_the_image_untouched() {
+    let png = b"\x89PNG\r\n\x1a\n\x00\xff".to_vec();
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/qr"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(png.clone(), "image/png"))
+        .mount(&server)
+        .await;
+    let client = Client::builder().base_url(server.uri()).build().unwrap();
+    let code = PaymentQr::new("DE89370400440532013000", "Example GmbH")
+        .amount("49.90")
+        .structured_reference("RF18539007547034")
+        .format(QrFormat::Png);
+
+    assert_eq!(client.payment_qr(&code).await.unwrap(), png);
+    let sent = last_request(&server).await;
+    assert_eq!(sent.headers.get_all("accept").iter().count(), 1);
+    assert_eq!(
+        sent.body_json::<serde_json::Value>().unwrap(),
+        json!({
+            "iban": "DE89370400440532013000",
+            "name": "Example GmbH",
+            "amount": "49.90",
+            "structured_reference": "RF18539007547034",
+            "format": "png",
+            "size": 512
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_refused_qr_field_is_named() {
+    let (_server, client) = server_replying(
+        400,
+        json!({ "error": "Too large.", "error_code": "INVALID_QR_FIELD", "field": "amount" }),
+    )
+    .await;
+    let code = PaymentQr::new("DE89370400440532013000", "Example GmbH").amount("1000000000000");
+    match client.payment_qr(&code).await {
+        Err(Error::BadRequest(api)) => {
+            assert_eq!(api.code, "INVALID_QR_FIELD");
+            assert_eq!(api.body.unwrap()["field"], "amount");
+        }
+        other => panic!("want BadRequest, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn lookup_bic_carries_the_register_fields() {
+    let (_server, client) = server_replying(
+        200,
+        json!({
+            "bic": "HYVEDEMM", "address": "Arabellastraße 12", "postal_code": "81925",
+            "schemes": { "sct": true, "sct_inst": true, "sdd_core": true, "sdd_b2b": true, "vop": true },
+            "lei": "2ZCNRR8UK83OBTEK2170", "lei_lapsed_since": null,
+            "registered_office": {
+                "address": "Arabellastr. 12, 81925 München", "postal_code": "81925",
+                "city": "München", "country_code": "DE", "source": "gleif"
+            },
+            "parent_company": {
+                "name": "UniCredit S.p.A.", "legal_name": null, "country_code": "IT",
+                "country_name": "Italy", "lei": "549300TRUWO2CD2G5692"
+            }
+        }),
+    )
+    .await;
+    let bank = client.lookup_bic("HYVEDEMM").await.unwrap();
+    assert_eq!(bank.schemes.unwrap().vop, Some(true));
+    assert_eq!(bank.postal_code, "81925");
+    assert_eq!(bank.lei_lapsed_since, "");
+    assert_eq!(bank.registered_office.unwrap().city, "München");
+    assert_eq!(bank.parent_company.unwrap().name, "UniCredit S.p.A.");
 }

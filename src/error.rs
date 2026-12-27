@@ -11,9 +11,11 @@ use serde_json::Value;
 /// transport problems.
 #[derive(Debug)]
 pub enum Error {
-    /// HTTP 400: the request was malformed, or a trial call went over the
-    /// trial size (`TOO_MANY_IBANS` for bulk validation, `TEXT_TOO_LONG` for
-    /// extraction).
+    /// HTTP 400: the request was malformed. The code is `TOO_MANY_IBANS` for a
+    /// bulk call over the size the plan or the trial takes, `TEXT_TOO_LONG` for
+    /// an extraction that is too long, `INVALID_IDEMPOTENCY_KEY` for a key of
+    /// the wrong shape, and `INVALID_QR_FIELD` for a payment QR code that cannot
+    /// be drawn (the body's `field` names it).
     BadRequest(ApiError),
     /// HTTP 401: the API key is missing, invalid or inactive.
     ///

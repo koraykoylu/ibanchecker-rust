@@ -1,9 +1,9 @@
 //! Official Rust client for the [ibanchecker.cash](https://ibanchecker.cash)
 //! IBAN validation API.
 //!
-//! Validate IBANs across 92 countries, validate up to 100 IBANs per request,
-//! extract IBANs from free text, look up country format specifications and
-//! resolve SWIFT/BIC codes.
+//! Validate IBANs across 92 countries, one at a time or up to 10,000 in one
+//! request, extract IBANs from free text, look up country format
+//! specifications, resolve SWIFT/BIC codes and draw payment QR codes.
 //!
 //! Every method except [`Client::country_format`] needs an API key, including
 //! [`Client::lookup_bic`]; without one the API answers 401 and the call returns
@@ -12,14 +12,15 @@
 //! <https://ibanchecker.cash/pricing>.
 //!
 //! What a key can call follows its plan. A free key covers
-//! [`Client::validate`] only, 100 requests a month. [`Client::validate_bulk`]
-//! and [`Client::lookup_bic`] need the Basic plan or above, and
-//! [`Client::extract`] the Growth plan or above. A call outside the key's plan
+//! [`Client::validate`] only, 100 requests a month. [`Client::validate_bulk`],
+//! [`Client::lookup_bic`] and [`Client::payment_qr`] need the Basic plan or
+//! above, and [`Client::extract`] the Growth plan or above. A call outside the key's plan
 //! returns [`Error::Api`] with status 403 and code `PLAN_REQUIRED`. A key whose
 //! email address has a verified account at <https://ibanchecker.cash/dashboard>
 //! can try the methods its plan lacks, with smaller limits per call.
 //!
-//! [`Client::validate`] and [`Client::lookup_bic`] count one request per call.
+//! [`Client::validate`], [`Client::lookup_bic`] and [`Client::payment_qr`] count
+//! one request per call.
 //! [`Client::validate_bulk`] counts one request per IBAN and
 //! [`Client::extract`] one per IBAN found (at least one per call). The monthly
 //! quota is shared by all keys of the same email address.
@@ -49,9 +50,9 @@
 //!
 //! # Tri-state fields
 //!
-//! `national_check_valid`, `sepa` and `swift` are `Option<bool>`. The API
-//! distinguishes false from absent, so `None` means "not known for this IBAN"
-//! rather than "no".
+//! `national_check_valid`, `sepa`, `swift` and the scheme flags are
+//! `Option<bool>`. The API distinguishes false from absent, so `None` means "not
+//! known" rather than "no".
 //!
 //! # Raw responses
 //!
@@ -64,7 +65,12 @@
 mod client;
 mod error;
 mod models;
+mod payment_qr;
 
 pub use client::{Client, ClientBuilder, DEFAULT_BASE_URL, VERSION};
 pub use error::{ApiError, Error, Result};
-pub use models::{BankLogo, BankRecord, BatchResult, BbanField, FormatSpec, ValidationResult};
+pub use models::{
+    BankLogo, BankRecord, BatchResult, BbanField, FormatSpec, ParentCompany, PaymentCheck,
+    PaymentWarning, RegisteredOffice, SchemeParticipation, ValidationResult,
+};
+pub use payment_qr::{PaymentQr, QrFormat};

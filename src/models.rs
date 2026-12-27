@@ -77,6 +77,58 @@ model! {
 }
 
 model! {
+    /// One thing to read before paying the account.
+    pub struct PaymentWarning {
+        /// `BANK_MERGED`, `BANK_CLOSED`, `BANK_CODE_WITHDRAWN`, `BANK_NOTICE`,
+        /// `SORT_CODE_MISMATCH` or `NATIONAL_CHECK_FAILED`.
+        pub code: String,
+        /// What it means, in words.
+        pub message: String,
+        /// The bank that took over, empty when none is held.
+        pub successor: String,
+        /// The address the notice comes from, empty when none is held.
+        pub source: String,
+    }
+}
+
+model! {
+    /// The bank's standing and the warnings a payer should read.
+    ///
+    /// None of it changes `valid`, and it does not say whether the account
+    /// exists or whose it is.
+    pub struct PaymentCheck {
+        /// `active`, `merged` or `closed`, and empty when no bank is held for
+        /// the code.
+        pub bank_status: String,
+        /// `Some(true)` when the national register has withdrawn the bank code
+        /// while the institution goes on. `None` when no bank is held.
+        pub bank_code_withdrawn: Option<bool>,
+        /// What to read before paying, empty when there is nothing.
+        pub warnings: Vec<PaymentWarning>,
+    }
+}
+
+model! {
+    /// The bank's place in the EPC registers on the day of the call.
+    ///
+    /// A flag is `None` when it is not known, and all five are `None` for a bank
+    /// that has closed or merged.
+    pub struct SchemeParticipation {
+        /// SEPA Credit Transfer.
+        pub sct: Option<bool>,
+        /// SEPA Instant Credit Transfer.
+        pub sct_inst: Option<bool>,
+        /// SEPA Direct Debit Core.
+        pub sdd_core: Option<bool>,
+        /// SEPA Direct Debit B2B.
+        pub sdd_b2b: Option<bool>,
+        /// Verification of Payee, as a responding bank that is ready for
+        /// operations.
+        pub vop: Option<bool>,
+    }
+}
+
+model! {
     /// The result of validating one IBAN.
     ///
     /// `valid` is the primary flag. When it is false only `iban`, `formatted`,
@@ -137,6 +189,14 @@ model! {
         pub sepa: Option<bool>,
         /// The country's flag, as an emoji.
         pub flag: String,
+
+        /// What to read before paying the account. Comes with the Basic plan and
+        /// above; `None` below it, on trial calls and on an invalid IBAN.
+        pub payment_check: Option<PaymentCheck>,
+        /// The bank's place in the EPC registers. Comes with the Starter plan
+        /// and above; `None` below it, on trial calls, on an invalid IBAN and
+        /// when the bank is not in the directory.
+        pub schemes: Option<SchemeParticipation>,
 
         /// Why `valid` is false, in words.
         pub error: String,
@@ -202,6 +262,39 @@ model! {
 }
 
 model! {
+    /// The registered office as a public register gives it. For a foreign bank's
+    /// branch it can be the bank's office abroad.
+    pub struct RegisteredOffice {
+        /// The whole address on one line.
+        pub address: String,
+        /// The postal code.
+        pub postal_code: String,
+        /// The city.
+        pub city: String,
+        /// The ISO 3166-1 alpha-2 country code.
+        pub country_code: String,
+        /// `gleif`, or `giava` for Banca d'Italia's register.
+        pub source: String,
+    }
+}
+
+model! {
+    /// The group a bank belongs to.
+    pub struct ParentCompany {
+        /// The name it is known by.
+        pub name: String,
+        /// Its legal name, where one is held apart from `name`.
+        pub legal_name: String,
+        /// The ISO 3166-1 alpha-2 country code.
+        pub country_code: String,
+        /// The country's name in English.
+        pub country_name: String,
+        /// Its Legal Entity Identifier.
+        pub lei: String,
+    }
+}
+
+model! {
     /// The institution behind a SWIFT/BIC code.
     pub struct BankRecord {
         /// The full BIC, 8 or 11 characters.
@@ -232,5 +325,21 @@ model! {
         pub r#type: String,
         /// Whether the institution is `active`, `merged` or `closed`.
         pub status: String,
+        /// The street address held for it.
+        pub address: String,
+        /// The postal code of `address`.
+        pub postal_code: String,
+        /// Its place in the EPC registers.
+        pub schemes: Option<SchemeParticipation>,
+        /// The Legal Entity Identifier GLEIF maps to the BIC.
+        pub lei: String,
+        /// The date a lapsed LEI registration fell due, as `YYYY-MM-DD`, and
+        /// empty while it is current.
+        pub lei_lapsed_since: String,
+        /// The registered office, `None` when none is held.
+        pub registered_office: Option<RegisteredOffice>,
+        /// The group it belongs to. `None` when no parent is held, which does
+        /// not mean the bank is independent.
+        pub parent_company: Option<ParentCompany>,
     }
 }
